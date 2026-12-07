@@ -8187,16 +8187,16 @@ generateWaterFallLoop(const SIInstrInfo &TII, MachineInstr &MI,
                                 PhySGPRs);
 
   MachineBasicBlock::iterator First = RemainderBB->begin();
+  // Restore the EXEC mask first, so that it starts the block.
+  BuildMI(*RemainderBB, First, DL, TII.get(LMC.MovOpc), LMC.ExecReg)
+      .addReg(SaveExec);
+
   // Restore SCC
   if (SCCNotDead) {
     BuildMI(*RemainderBB, First, DL, TII.get(AMDGPU::S_CMP_LG_U32))
         .addReg(SaveSCCReg)
         .addImm(0);
   }
-
-  // Restore the EXEC mask
-  BuildMI(*RemainderBB, First, DL, TII.get(LMC.MovOpc), LMC.ExecReg)
-      .addReg(SaveExec);
   return BodyBB;
 }
 
