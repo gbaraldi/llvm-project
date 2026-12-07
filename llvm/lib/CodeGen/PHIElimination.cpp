@@ -323,7 +323,7 @@ bool PHIEliminationImpl::EliminatePHINodes(MachineFunction &MF,
   // Move any skipped debug instructions after that position so they remain
   // after the destination copies. Do not change pseudo-probe placement.
   MachineBasicBlock::iterator LastPHIIt =
-      prev_nodbg(MBB.SkipPHIsLabelsAndDebug(MBB.begin(), /*Reg=*/Register(),
+      prev_nodbg(MBB.SkipPHIsLabelsAndDebug(MBB.begin(),
                                             /*SkipPseudoOp=*/false),
                  MBB.begin(), /*SkipPseudoOp=*/false);
   moveDebugInstructionsAfter(MBB, LastPHIIt);

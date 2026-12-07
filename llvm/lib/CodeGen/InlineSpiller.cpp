@@ -473,9 +473,14 @@ bool InlineSpiller::hoistSpillInsideBB(LiveInterval &SpillLI,
   MachineBasicBlock::iterator MII;
   MachineInstr::MIFlag PrologFlag = MachineInstr::NoFlags;
   if (SrcVNI->isPHIDef()) {
-    MII = MBB->SkipPHIsLabelsAndDebug(MBB->begin(), SrcReg);
-    if (MBB->isInBBProlog(MII))
-      PrologFlag = MachineInstr::BBProlog;
+    MII = MBB->SkipPHIsLabelsAndDebug(MBB->begin());
+    // If the copy is in the block prolog, its value may be reloaded there.
+    // A store after the prolog would be too late for those reloads.
+    SlotIndex InsertIdx = MII == MBB->end()
+                              ? LIS.getMBBEndIdx(MBB)
+                              : LIS.getInstructionIndex(*MII).getBaseIndex();
+    if (Idx < InsertIdx)
+      return false;
   } else {
     MachineInstr *DefMI = LIS.getInstructionFromIndex(SrcVNI->def);
     assert(DefMI && "Defining instruction disappeared");
@@ -484,23 +489,6 @@ bool InlineSpiller::hoistSpillInsideBB(LiveInterval &SpillLI,
       PrologFlag = MachineInstr::BBProlog;
     MII = DefMI;
     ++MII;
-  }
-
-  // When the def is a PHI, the store may be inserted after the prologue
-  // instructions. In that case, the segment may need to be extended to the
-  // store (see below). Do not hoist if there is an interference between the end
-  // of the segment and the insertion point.
-  if (SrcVNI->isPHIDef() && Matrix && VRM.hasPhys(SrcReg)) {
-    // Here, MII points to the instruction before which the store will be
-    // inserted. Using that instruction's base index is a safe upper bound for
-    // the interference check.
-    SlotIndex InsertIdx = MII == MBB->end()
-                              ? LIS.getMBBEndIdx(MBB)
-                              : LIS.getInstructionIndex(*MII).getBaseIndex();
-    if (SrcQ.endPoint() < InsertIdx &&
-        Matrix->checkInterference(SrcQ.endPoint(), InsertIdx,
-                                  VRM.getPhys(SrcReg)))
-      return false;
   }
 
   // Conservatively extend the stack slot range to the range of the original
@@ -526,14 +514,6 @@ bool InlineSpiller::hoistSpillInsideBB(LiveInterval &SpillLI,
     getVDefInterval(MI, LIS);
   --MII; // Point to store instruction.
   LLVM_DEBUG(dbgs() << "\thoisted: " << SrcVNI->def << '\t' << *MII);
-
-  // When the def is a PHI, SkipPHIsLabelsAndDebug may place the store past
-  // prologue instructions. Therefore if that copy was the end of a segment
-  // we need to extend it to the store.
-  if (SrcVNI->isPHIDef()) {
-    SlotIndex StoreUseIdx = LIS.getInstructionIndex(*MII).getRegSlot(true);
-    SrcLI.extendInBlock(LIS.getMBBStartIdx(MBB), StoreUseIdx);
-  }
 
   // If there is only 1 store instruction is required for spill, add it
   // to mergeable list. In X86 AMX, 2 instructions are required to store.

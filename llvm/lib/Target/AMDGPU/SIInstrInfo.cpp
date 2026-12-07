@@ -11048,18 +11048,6 @@ unsigned SIInstrInfo::getLiveRangeSplitOpcode(Register SrcReg,
   return AMDGPU::COPY;
 }
 
-bool SIInstrInfo::isBasicBlockPrologue(const MachineInstr &MI,
-                                       Register Reg) const {
-  // Insertions for scalar registers can always be placed at the BB top, as
-  // they are independent of the exec mask value.
-  if (Reg) {
-    const MachineRegisterInfo &MRI = MI.getMF()->getRegInfo();
-    if (RI.isSGPRClass(RI.getRegClassForReg(MRI, Reg)))
-      return false;
-  }
-  return MI.getFlag(MachineInstr::BBProlog);
-}
-
 MachineInstrBuilder
 SIInstrInfo::getAddNoCarry(MachineBasicBlock &MBB,
                            MachineBasicBlock::iterator I,

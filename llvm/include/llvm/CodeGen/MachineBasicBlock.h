@@ -915,10 +915,8 @@ public:
 
   /// Return the first instruction in MBB after I that is not a PHI, label,
   /// debug or block prolog instruction. This is the correct point to insert
-  /// copies at the beginning of a basic block. \p Reg is the register being
-  /// used by a spill or defined for a restore/split during register allocation.
+  /// copies at the beginning of a basic block.
   LLVM_ABI iterator SkipPHIsLabelsAndDebug(iterator I,
-                                           Register Reg = Register(),
                                            bool SkipPseudoOp = true);
 
   /// Return true if an instruction inserted before \p I is part of the block

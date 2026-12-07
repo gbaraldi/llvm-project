@@ -2219,14 +2219,6 @@ public:
     return Inst.isReturn() && Inst.isCall();
   }
 
-  /// True if code inserted at the block start for \p Reg during register
-  /// allocation has to go after the block prolog instruction \p MI. A target
-  /// can return false to let insertions for \p Reg go ahead of the prolog.
-  virtual bool isBasicBlockPrologue(const MachineInstr &MI,
-                                    Register Reg = Register()) const {
-    return MI.getFlag(MachineInstr::BBProlog);
-  }
-
   /// Allows targets to use appropriate copy instruction while spilitting live
   /// range of a register in register allocation.
   virtual unsigned getLiveRangeSplitOpcode(Register Reg,
