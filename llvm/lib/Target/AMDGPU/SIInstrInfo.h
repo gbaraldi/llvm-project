@@ -999,6 +999,31 @@ public:
 
   static bool isSpill(const MachineInstr &MI) { return isSpill(MI.getDesc()); }
 
+  /// Mark \p MI as a block prolog instruction if it is at the block start,
+  /// moving it ahead of any debug instructions and pseudo probes there.
+  static void moveToPrologIfAtBlockStart(MachineInstr &MI) {
+    MachineBasicBlock &MBB = *MI.getParent();
+    if (MI.isTerminator() ||
+        MBB.SkipPHIsLabelsAndDebug(MBB.begin()) != MI.getIterator())
+      return;
+    MachineBasicBlock::iterator Start = MBB.SkipPHIsAndLabels(MBB.begin());
+    if (Start != MI.getIterator())
+      MBB.splice(Start, &MBB, MI.getIterator());
+    MI.setFlag(MachineInstr::BBProlog);
+  }
+
+  /// Mark the SI_END_CFs that start their block as block prolog instructions.
+  static void setEndCfBBProlog(MachineFunction &MF) {
+    for (MachineBasicBlock &MBB : MF) {
+      // Marking one SI_END_CF makes the next call skip it.
+      for (MachineBasicBlock::iterator I =
+               MBB.SkipPHIsLabelsAndDebug(MBB.begin());
+           I != MBB.end() && I->getOpcode() == AMDGPU::SI_END_CF;
+           I = MBB.SkipPHIsLabelsAndDebug(MBB.begin()))
+        moveToPrologIfAtBlockStart(*I);
+    }
+  }
+
   static bool isWWMRegSpillOpcode(uint32_t Opcode) {
     return Opcode == AMDGPU::SI_SPILL_WWM_V32_SAVE ||
            Opcode == AMDGPU::SI_SPILL_WWM_AV32_SAVE ||
@@ -1825,8 +1850,6 @@ public:
 
   bool isBasicBlockPrologue(const MachineInstr &MI,
                             Register Reg = Register()) const override;
-
-  bool canAddToBBProlog(const MachineInstr &MI) const;
 
   MachineInstr *createPHIDestinationCopy(MachineBasicBlock &MBB,
                                          MachineBasicBlock::iterator InsPt,

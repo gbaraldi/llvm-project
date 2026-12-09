@@ -672,6 +672,8 @@ VNInfo *SplitEditor::defFromParent(unsigned RegIdx, const VNInfo *ParentVNI,
   }
 
   SlotIndex Def;
+  MachineInstrSpan MIS(I, &MBB);
+  bool InProlog = MBB.isInBBProlog(I);
   if (LaneMask.none()) {
     const MCInstrDesc &Desc = TII.get(TargetOpcode::IMPLICIT_DEF);
     MachineInstr *ImplicitDef = BuildMI(MBB, I, DebugLoc(), Desc, Reg);
@@ -681,6 +683,9 @@ VNInfo *SplitEditor::defFromParent(unsigned RegIdx, const VNInfo *ParentVNI,
     ++NumCopies;
     Def = buildCopy(Edit->getReg(), Reg, LaneMask, MBB, I, Late, RegIdx);
   }
+  if (InProlog)
+    for (MachineInstr &MI : make_range(MIS.begin(), I))
+      MI.setFlag(MachineInstr::BBProlog);
 
   // Define the value in Reg.
   return defValue(RegIdx, ParentVNI, Def, false);

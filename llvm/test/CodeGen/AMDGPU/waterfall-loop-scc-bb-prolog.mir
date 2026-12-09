@@ -52,7 +52,7 @@ body: |
     ; CHECK-NEXT: SI_WATERFALL_LOOP %bb.1, implicit $exec
     ; CHECK-NEXT: {{  $}}
     ; CHECK-NEXT: .3:
-    ; CHECK-NEXT: $exec = S_MOV_B64 [[S_MOV_B64_]]
+    ; CHECK-NEXT: $exec = bb-prolog S_MOV_B64 [[S_MOV_B64_]]
     ; CHECK-NEXT: S_CMP_LG_U32 [[S_CSELECT_B32_]], 0, implicit-def $scc
     ; CHECK-NEXT: [[S_CSELECT_B32_1:%[0-9]+]]:sreg_32 = S_CSELECT_B32 4, 0, implicit $scc
     ; CHECK-NEXT: BUFFER_STORE_DWORD_IDXEN [[BUFFER_LOAD_FORMAT_X_IDXEN]], [[COPY1]], [[COPY]], [[S_CSELECT_B32_1]], 0, 0, 0, implicit $exec

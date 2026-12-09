@@ -9,8 +9,8 @@
 # CHECK:     [[IF_INPUT_REG:%[0-9]+]]:sreg_64 = S_MOV_B64_term [[IF_SOURCE0]], implicit $exec
 
 # CHECK: bb.1:
-# CHECK:     [[END_CF_ARG:%[0-9]+]]:sreg_64 = COPY [[IF_INPUT_REG]]
-# CHECK:     SI_END_CF [[END_CF_ARG]], implicit-def dead $exec, implicit-def dead $scc, implicit $exec
+# CHECK:     [[END_CF_ARG:%[0-9]+]]:sreg_64 = bb-prolog COPY [[IF_INPUT_REG]]
+# CHECK:     bb-prolog SI_END_CF [[END_CF_ARG]], implicit-def dead $exec, implicit-def dead $scc, implicit $exec
 # CHECK-NEXT: [[VALUE:%[0-9]+]]:vgpr_32 = COPY
 # CHECK-NEXT: DBG_VALUE [[VALUE]]
 
@@ -20,8 +20,8 @@
 
 # NODBG-LABEL: phi-cf-test
 # NODBG: bb.1:
-# NODBG: [[NODBG_END_CF_ARG:%[0-9]+]]:sreg_64 = COPY
-# NODBG-NEXT: SI_END_CF [[NODBG_END_CF_ARG]], implicit-def dead $exec, implicit-def dead $scc, implicit $exec
+# NODBG: [[NODBG_END_CF_ARG:%[0-9]+]]:sreg_64 = bb-prolog COPY
+# NODBG-NEXT: bb-prolog SI_END_CF [[NODBG_END_CF_ARG]], implicit-def dead $exec, implicit-def dead $scc, implicit $exec
 # NODBG-NEXT: [[NODBG_PHI_DEST:%[0-9]+]]:vgpr_32 = COPY [[NODBG_PHI_INPUT:%[0-9]+]]
 # NODBG-NEXT: {{.*}} V_ADD_CO_U32_e64 1, [[NODBG_PHI_DEST]], 0, implicit $exec
 --- |
@@ -61,8 +61,8 @@ body:             |
 
     %24:sreg_64 = PHI %20, %bb.3, %22, %bb.0
     %23:vgpr_32 = PHI %19, %bb.3, %18, %bb.0
-    DBG_VALUE %23, $noreg, !6, !DIExpression(), debug-location !8
-    SI_END_CF %24, implicit-def dead $exec, implicit-def dead $scc, implicit $exec
+    bb-prolog DBG_VALUE %23, $noreg, !6, !DIExpression(), debug-location !8
+    bb-prolog SI_END_CF %24, implicit-def dead $exec, implicit-def dead $scc, implicit $exec
     %3:vgpr_32, dead %10:sreg_64 = nsw V_ADD_CO_U32_e64 1, %23, 0, implicit $exec
 
   bb.3:

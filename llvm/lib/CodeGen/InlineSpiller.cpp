@@ -471,11 +471,17 @@ bool InlineSpiller::hoistSpillInsideBB(LiveInterval &SpillLI,
 
   MachineBasicBlock *MBB = DefMBB;
   MachineBasicBlock::iterator MII;
-  if (SrcVNI->isPHIDef())
+  MachineInstr::MIFlag PrologFlag = MachineInstr::NoFlags;
+  if (SrcVNI->isPHIDef()) {
     MII = MBB->SkipPHIsLabelsAndDebug(MBB->begin(), SrcReg);
-  else {
+    if (MBB->isInBBProlog(MII))
+      PrologFlag = MachineInstr::BBProlog;
+  } else {
     MachineInstr *DefMI = LIS.getInstructionFromIndex(SrcVNI->def);
     assert(DefMI && "Defining instruction disappeared");
+    // The spill of a prolog def stays in the prolog: a reload may follow it.
+    if (DefMI->getFlag(MachineInstr::BBProlog))
+      PrologFlag = MachineInstr::BBProlog;
     MII = DefMI;
     ++MII;
   }
@@ -514,7 +520,7 @@ bool InlineSpiller::hoistSpillInsideBB(LiveInterval &SpillLI,
   MachineInstrSpan MIS(MII, MBB);
   // Insert spill without kill flag immediately after def.
   TII.storeRegToStackSlot(*MBB, MII, SrcReg, false, StackSlot,
-                          MRI.getRegClass(SrcReg), Register());
+                          MRI.getRegClass(SrcReg), Register(), PrologFlag);
   LIS.InsertMachineInstrRangeInMaps(MIS.begin(), MII);
   for (const MachineInstr &MI : make_range(MIS.begin(), MII))
     getVDefInterval(MI, LIS);
@@ -642,6 +648,9 @@ bool InlineSpiller::tryForwardFromStoreToRestore(MachineInstr &Store,
           .addDef(LoadReg, getDeadRegState(LoadOperand->isDead()))
           .addReg(StoreReg)
           .getInstr();
+  // The copy takes the place of the restore in the block prolog.
+  if (Restore.getFlag(MachineInstr::BBProlog))
+    Copy->setFlag(MachineInstr::BBProlog);
   Store.clearRegisterKills(StoreReg, &TRI);
   // The copy doesn't read the other physical registers of the restore.
   // Drop their outdated cached ranges to be recomputed on demand.
@@ -1433,8 +1442,12 @@ void InlineSpiller::insertReload(Register NewVReg,
   MachineBasicBlock &MBB = *MI->getParent();
 
   MachineInstrSpan MIS(MI, &MBB);
-  TII.loadRegFromStackSlot(MBB, MI, NewVReg, StackSlot,
-                           MRI.getRegClass(NewVReg), Register());
+  // A reload feeding a prolog instruction is part of the prolog.
+  TII.loadRegFromStackSlot(
+      MBB, MI, NewVReg, StackSlot, MRI.getRegClass(NewVReg), Register(),
+      /*SubReg=*/0,
+      MI->getFlag(MachineInstr::BBProlog) ? MachineInstr::BBProlog
+                                          : MachineInstr::NoFlags);
 
   LIS.InsertMachineInstrRangeInMaps(MIS.begin(), MI);
 
@@ -1469,16 +1482,22 @@ void InlineSpiller::insertSpill(Register NewVReg,
   MachineBasicBlock::iterator SpillBefore = std::next(MI);
   bool IsRealSpill = isRealSpill(*MI, NewVReg);
 
+  // The spill of a prolog def is part of the prolog.
+  MachineInstr::MIFlag PrologFlag = MI->getFlag(MachineInstr::BBProlog)
+                                        ? MachineInstr::BBProlog
+                                        : MachineInstr::NoFlags;
+
   if (IsRealSpill)
     TII.storeRegToStackSlot(MBB, SpillBefore, NewVReg, false, StackSlot,
-                            MRI.getRegClass(NewVReg), Register());
+                            MRI.getRegClass(NewVReg), Register(), PrologFlag);
   else
     // Don't spill undef value.
     // Anything works for undef, in particular keeping the memory
     // uninitialized is a viable option and it saves code size and
     // run time.
     BuildMI(MBB, SpillBefore, MI->getDebugLoc(), TII.get(TargetOpcode::KILL))
-        .addReg(NewVReg);
+        .addReg(NewVReg)
+        .setMIFlag(PrologFlag);
 
   MachineBasicBlock::iterator Spill = std::next(MI);
   LIS.InsertMachineInstrRangeInMaps(Spill, MIS.end());

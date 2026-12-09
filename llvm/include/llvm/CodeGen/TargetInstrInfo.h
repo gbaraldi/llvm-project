@@ -2219,13 +2219,12 @@ public:
     return Inst.isReturn() && Inst.isCall();
   }
 
-  /// True if the instruction is bound to the top of its basic block and no
-  /// other instructions shall be inserted before it. This can be implemented
-  /// to prevent register allocator to insert spills for \p Reg before such
-  /// instructions.
+  /// True if code inserted at the block start for \p Reg during register
+  /// allocation has to go after the block prolog instruction \p MI. A target
+  /// can return false to let insertions for \p Reg go ahead of the prolog.
   virtual bool isBasicBlockPrologue(const MachineInstr &MI,
                                     Register Reg = Register()) const {
-    return false;
+    return MI.getFlag(MachineInstr::BBProlog);
   }
 
   /// Allows targets to use appropriate copy instruction while spilitting live

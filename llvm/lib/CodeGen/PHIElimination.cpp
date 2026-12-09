@@ -304,6 +304,10 @@ static void moveDebugInstructionsAfter(MachineBasicBlock &MBB,
     auto DebugBegin = I;
     I = skipDebugInstructionsForward(I, Position,
                                      /*SkipPseudoOp=*/false);
+    // The moved instructions land behind the destination copies, outside the
+    // block prolog.
+    for (MachineInstr &DbgMI : make_range(DebugBegin, I))
+      DbgMI.clearFlag(MachineInstr::BBProlog);
     MBB.splice(InsertPt, &MBB, DebugBegin, I);
   }
 }

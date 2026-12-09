@@ -209,13 +209,17 @@ MachineBasicBlock::iterator MachineBasicBlock::getFirstNonPHI() {
   return I;
 }
 
+bool MachineBasicBlock::isInBBProlog(const_instr_iterator I) const {
+  while (I != instr_end() && I->isPosition())
+    ++I;
+  return I != instr_end() && I->getFlag(MachineInstr::BBProlog);
+}
+
 MachineBasicBlock::iterator
 MachineBasicBlock::SkipPHIsAndLabels(MachineBasicBlock::iterator I) {
-  const TargetInstrInfo *TII = getParent()->getSubtarget().getInstrInfo();
-
   iterator E = end();
-  while (I != E && (I->isPHI() || I->isPosition() ||
-                    TII->isBasicBlockPrologue(*I)))
+  while (I != E &&
+         (I->isPHI() || I->isPosition() || I->getFlag(MachineInstr::BBProlog)))
     ++I;
   // FIXME: This needs to change if we wish to bundle labels
   // inside the bundle.

@@ -173,7 +173,7 @@ body: |
 
   bb.1:
     liveins: $scc, $vgpr1, $vgpr6_vgpr7
-    V_CMPX_EQ_U32_nosdst_e32 0, killed $vgpr1, implicit-def $exec, implicit $exec
+    bb-prolog V_CMPX_EQ_U32_nosdst_e32 0, killed $vgpr1, implicit-def $exec, implicit $exec
     S_CBRANCH_EXECZ %bb.3, implicit $exec
 
   bb.2:
